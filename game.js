@@ -248,6 +248,27 @@
     return asker === 0 ? `Nabízíš ${TO[holder]}` : `${NAMES[asker]} nabízí ${holder === 0 ? 'tobě' : TO[holder]}`;
   }
 
+  const tagged = () => S.level >= 0 && S.phase !== 'auction' && S.phase !== 'over';
+  // Where a player's box ends, on the side the tag and balloon are attached to.
+  const plateEdge = p => (p ? 156 + (S.forhont === p ? 70 : 52) : S.forhont === 0 ? 414 : 432);
+  const tagTop = p => (p ? plateEdge(p) + 4 : plateEdge(p) - 28);
+
+  // What is being played, attached to the box of whoever plays it.
+  function gameTag() {
+    const p = S.declarer, name = cap(title());
+    const icons = plain() ? [] : [S.trump !== 'hearts' && S.trump, two() && S.push].filter(Boolean);
+    g.font = `700 13px ${FONT}`;
+    const words = g.measureText(name).width, w = Math.max(100, words + icons.length * 21 + 18);
+    const x = p === 0 ? 8 : p === 1 ? 13 : WIDE - 13 - w, y = tagTop(p);
+    parchment(x, y, w, 24, true);
+    const start = x + (w - words - icons.length * 21) / 2;
+    text(name, start + words / 2, y + 13, 13, '#fff6dc', 700);
+    icons.forEach((suit, i) => {
+      g.fillStyle = '#f6eed8'; g.beginPath(); g.arc(start + words + 12 + i * 21, y + 12, 9.5, 0, Math.PI * 2); g.fill();
+      g.drawImage(A.icon(suit), start + words + 4 + i * 21, y + 4, 16, 16);
+    });
+  }
+
   // What somebody is saying: a white balloon whose tail points at the speaker.
   function balloon(p, words) {
     g.font = `600 13px ${FONT}`;
@@ -260,7 +281,9 @@
     }, []);
     const h = 16 + lines.length * 16;
     const x = p === 2 ? WIDE - w - 8 : 8;
-    const y = p ? 240 : (S.forhont === 0 ? 414 : 432) - h - 13;
+    // Below an opponent's box, above yours, and past the game tag if one is there.
+    const beyond = tagged() && S.declarer === p;
+    const y = p ? (beyond ? tagTop(p) + 24 : plateEdge(p)) + 13 : (beyond ? tagTop(p) : plateEdge(p)) - h - 13;
     const tip = p === 2 ? x + w - 40 : x + 40;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 10 * SCALE; g.shadowOffsetY = 3 * SCALE;
@@ -412,21 +435,15 @@
       plate(p, x + A.W / 2 + 3, 156, 100, cardCount(n));
     });
 
-    parchment(CX - 112, 6, 224, 54);
     // Your own tally sits between the left opponent and the middle.
     plate(0, 54, S.forhont === 0 ? 414 : 432, 92, `body: ${S.points[0]}`);
-    const who = NAMES[S.declarer];
-    text(S.phase === 'auction' ? offering() : S.level < 0 ? 'Nikdo nehraje' : S.declarer === 0 ? 'Hraješ' : `Hraje ${who}`, CX, 22, 11, FADED, 400);
-    const named = S.level >= 0 ? L[S.level].name : '—';
-    const mark = S.trump && S.trump !== 'hearts' && !plain() ? S.trump : null;
-    g.font = `700 14px ${FONT}`;
-    const wide = g.measureText(named).width, shift = mark ? 11 : 0;
-    if (mark) g.drawImage(A.icon(mark), CX - wide / 2 - 12, 34, 18, 18);
-    text(named, CX + shift, 43, 14, L[S.level]?.red ? RED : INK, 700);
-    if (two() && S.push) {
-      parchment(CX - 46, 63, 92, 24);
-      text('tlačí', CX - 14, 76, 11, FADED, 400); g.drawImage(A.icon(S.push), CX + 10, 66, 18, 18);
-    }
+    // The board in the middle is only for the bidding; afterwards the game sits by its player.
+    if (S.phase === 'auction') {
+      parchment(CX - 112, 6, 224, 54);
+      text(offering(), CX, 22, 11, FADED, 400);
+      text(S.level >= 0 ? L[S.level].name : '—', CX, 43, 14, L[S.level]?.red ? RED : INK, 700);
+    } else if (tagged()) gameTag();
+
     // The talon lies on the table only while it is still to be won.
     if (S.talon.length && S.phase === 'auction') {
       const x = CX - A.W - 3, y = 108;
