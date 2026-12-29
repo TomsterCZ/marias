@@ -427,13 +427,11 @@
       parchment(CX - 46, 63, 92, 24);
       text('tlačí', CX - 14, 76, 11, FADED, 400); g.drawImage(A.icon(S.push), CX + 10, 66, 18, 18);
     }
-    if (S.talon.length && S.phase !== 'over') {
-      // In the middle of the table while bidding, then out of the way of the tricks.
-      const bidding = S.phase === 'auction';
-      const x = bidding ? CX - A.W - 3 : Math.min(CX + 134, WIDE - 212), y = bidding ? 108 : 6;
-      const step = bidding ? A.W + 6 : 16;
-      S.talon.forEach((c, i) => smallCard(null, x + i * step, y, 1));
-      caption('talon', x + (A.W + step) / 2, y + A.H + 11, 11);
+    // The talon lies on the table only while it is still to be won.
+    if (S.talon.length && S.phase === 'auction') {
+      const x = CX - A.W - 3, y = 108;
+      S.talon.forEach((c, k) => smallCard(null, x + k * (A.W + 6), y, 1));
+      caption('talon', CX, y + A.H + 11, 11);
     }
 
     // Trick in the middle
