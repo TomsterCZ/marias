@@ -61,6 +61,10 @@
   };
   const cardAt = p => hits.filter(h => h.kind === 'card' && inside(h, p)).pop();
 
+  const SLIDE = 200;
+  // A card starts below its place and springs up into it.
+  const pop = c => { lift.set(c, { now: -60, target: 0 }); animate(); };
+
   function animate() {
     if (frame || typeof requestAnimationFrame !== 'function') return;
     let last = performance.now();
@@ -73,6 +77,7 @@
         l.now = Math.abs(gap) < 0.2 ? l.target : l.now + gap * ease;
         if (l.now !== l.target) moving = true;
       }
+      if (S && S.trick.some(t => Date.now() - t.at < SLIDE + 40)) moving = true;
       frame = moving ? requestAnimationFrame(step) : 0;
       render();
     };
@@ -206,6 +211,12 @@
 
   function dialog() {
     const choices = S.choices;
+    if (S.phase === 'auction' && choices.length === 2) {
+      board(248, 58, 112);
+      caption(S.message, CX, 262, 14);
+      choices.forEach((c, i) => button(c, CX - 100 + i * 104, 275, 96, 24));
+      return;
+    }
     if (S.phase !== 'talon' && choices.filter(c => c.price).length >= 2) return gameTable(choices);
     if (S.phase === 'talon') {
       const w = 150;
@@ -245,6 +256,7 @@
   function offering() {
     if (!S.duel) return 'Licitace';
     const [asker, holder] = S.duel;
+    if (asker === 0 && S.level < 0) return 'Co budeš hrát?';
     return asker === 0 ? `Nabízíš ${TO[holder]}` : `${NAMES[asker]} nabízí ${holder === 0 ? 'tobě' : TO[holder]}`;
   }
 
@@ -439,9 +451,11 @@
     plate(0, 54, S.forhont === 0 ? 414 : 432, 92, `body: ${S.points[0]}`);
     // The board in the middle is only for the bidding; afterwards the game sits by its player.
     if (S.phase === 'auction') {
-      parchment(CX - 112, 6, 224, 54);
+      const past = S.log.slice(-4, -1);
+      parchment(CX - 112, 6, 224, 54 + past.length * 14);
       text(offering(), CX, 22, 11, FADED, 400);
-      text(S.level >= 0 ? L[S.level].name : '—', CX, 43, 14, L[S.level]?.red ? RED : INK, 700);
+      past.forEach((line, i) => text(line, CX, 37 + i * 14, 10.5, FADED, 400));
+      text(S.level >= 0 ? L[S.level].name : '—', CX, 43 + past.length * 14, 14, L[S.level]?.red ? RED : INK, 700);
     } else if (tagged()) gameTag();
 
     // The talon lies on the table only while it is still to be won.
@@ -453,7 +467,13 @@
 
     // Trick in the middle
     const spot = [[CX - A.W / 2, 122], [CX - A.W - 46, 76], [CX + 46, 76]];
-    S.trick.forEach(t => drawCard(t.card, ...spot[t.player]));
+    const from = [[CX - A.W / 2, 300], [20, 40], [WIDE - 20 - A.W, 40]];
+    S.trick.forEach(t => {
+      const done = typeof requestAnimationFrame === 'function' ? Math.min(1, (Date.now() - t.at) / SLIDE) : 1;
+      const eased = 1 - (1 - done) ** 3;
+      drawCard(t.card, ...spot[t.player].map((to, i) => from[t.player][i] + (to - from[t.player][i]) * eased));
+      if (done < 1) animate();
+    });
     if (S.bubble) { panel(S.bubble.x, S.bubble.y, 58, 34, '#f6dd8f'); text(S.bubble.text, S.bubble.x + 29, S.bubble.y + 18, 18, '#24261f', 700); }
 
     // Your hand
@@ -471,6 +491,7 @@
     // The card under the cursor or the mouse is the one drawn richer.
     const front = chosen || (hover && usable(hover) ? hover : null);
     hand.forEach((c, i) => {
+      if (i >= S.shown) return;
       const [cx, cy, tilt] = handPosition(i, hand.length);
       const enabled = usable(c);
       if (!lift.has(c)) lift.set(c, { now: 0, target: 0 });
@@ -643,15 +664,22 @@
       forhont, declarer: forhont, hands: [[], [], []], talon: [], trick: [], played: [], picked: [], say: ['', '', ''],
       points: [0, 0, 0], marriages: [[], [], []], doubles: { game: 0, seven: 0, two: 0 }, level: -1, contract: null,
       trump: null, push: null, taken: [], sevenWon: false, turn: forhont, phase: 'auction', busy: false, message: '',
-      result: '', bubble: null, choices: null, fresh: []
+      result: '', bubble: null, choices: null, fresh: [], log: [], shown: 0
     };
     for (let p = 0; p < 3; p++) S.hands[(forhont + p) % 3] = d.splice(0, 5);
     const talon = d.splice(0, 2);
     S.talon = talon;
     for (let p = 0; p < 3; p++) S.hands[(forhont + p) % 3].push(...d.splice(0, 5));
     sort(S.hands[0]);
-    render();
     SFX.play('riffle');
+    for (let n = 1; n <= S.hands[0].length; n++) {
+      S.shown = n;
+      pop(S.hands[0][n - 1]);
+      SFX.play('flick');
+      render();
+      await wait(80);
+    }
+    S.shown = 99;
     await wait(300);
     if (!await auction()) return passedOut();
     if (!await declare(talon)) return folded();
@@ -692,16 +720,11 @@
     let first = true;
     S.duel = [asker, holder]; render();
     while (S.level < L.length - 1) {
-      let next = S.level + 1;
+      const next = S.level + 1;
       let offer;
-      if (asker === 0 && asker === S.forhont && S.level < 0) {
-        const named = await ask('Co budeš hrát?',
-          [...L.map((l, i) => levelChoice(i)), { label: 'Jsem zticha', value: false }]);
-        offer = named !== false;
-        if (offer) next = named;
-      } else if (asker === 0) {
-        offer = await ask(`Co nabídneš ${TO[holder]}?`,
-          [levelChoice(next, true), { label: first ? 'Jsem zticha' : 'Já se dál neptám', value: false }]);
+      if (asker === 0) {
+        offer = await ask(`… ${L[next].name.toLowerCase()} ?`,
+          [{ label: 'Ano', value: true }, { label: 'Ne', value: false }]);
       } else offer = reach(asker) >= next;
       if (!offer) {
         await say(asker, `${first ? phrase('quiet') : phrase('stop')}.`);
@@ -710,9 +733,10 @@
       const to = holder ? `, ${VOC[holder]}` : '';
       await say(asker, `${next ? phrase('offer') : 'Vidíš aspoň'} ${next ? L[next].name.toLowerCase() : 'sedmu'}${to}?`);
       S.level = next; S.declarer = asker;
+      S.log.push(`${asker ? NAMES[asker] : 'ty'}: ${L[next].name.toLowerCase()}`);
       let have;
       if (holder === 0) {
-        have = await ask(`${NAMES[asker]}: ${L[next].name.toLowerCase()}?`,
+        have = await ask(`… ${L[next].name.toLowerCase()} ?`,
           [{ label: 'Mám', value: true }, { label: 'Nemám', value: false }]);
       } else {
         // The computer only holds on when it could go higher still.
@@ -721,6 +745,7 @@
       }
       if (!have) return asker;
       S.declarer = holder;
+      S.log.push(`${holder ? NAMES[holder] : 'ty'}: mám`);
       first = false;
     }
     return holder;
@@ -756,7 +781,7 @@
     S.phase = 'bid';
     hand.push(...talon); sort(hand);
     S.talon = [];
-    if (p === 0) S.fresh = talon;
+    if (p === 0) { S.fresh = talon; talon.forEach(pop); }
     if (p !== 0) {
       await say(p, `${phrase('call')}`);
       const choice = R.aiDeclare(hand, bid);
@@ -861,7 +886,7 @@
   async function play(p, card) {
     const called = plain() ? 0 : R.marriage(S.hands[p], card, S.trump);
     remove(S.hands[p], card);
-    S.trick.push({ player: p, card });
+    S.trick.push({ player: p, card, at: Date.now() });
     SFX.play('flick');
     S.played.push(card);
     S.busy = true;
