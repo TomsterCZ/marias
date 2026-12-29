@@ -1,0 +1,12 @@
+Card pictures: "Bohemian pattern" by Countakeshi, Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Bohemian_pattern.png
+Licence: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made: each card was cut out of the photograph, straightened, colour
+corrected, sharpened and given a new border. The adapted pictures in this
+folder are shared under the same licence.
+
+suit-*.png: single suit symbols cut out of the seven of each suit.
+
+cards/*.png colours softened and margins narrowed from the originals kept in ../old/cards_full.
