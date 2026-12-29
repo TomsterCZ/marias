@@ -281,6 +281,24 @@
     });
   }
 
+  // The tricks a player has taken: each one a small packet of backs, laid a little askew.
+  function pile(p, x, y, k) {
+    if (S.phase === 'over') return;
+    const jitter = n => { const v = Math.sin(n * 91.7 + p * 17.3) * 43758.5453; return v - Math.floor(v) - .5; };
+    S.taken.filter(t => t.winner === p).forEach((t, n) => {
+      g.save();
+      g.translate(x + (n % 2 ? 7 : -7) + jitter(n) * 6, y + (n - 4) * 2.5);
+      g.rotate((n % 2 ? .2 : -.2) + jitter(n + 40) * .25);
+      g.scale(k, k);
+      for (let i = 0; i < 3; i++) {
+        g.save(); g.rotate(jitter(n * 3 + i + 80) * .09);
+        drawCard(null, -A.W / 2 + i * 1.5, -A.H / 2 - i * 1.5);
+        g.restore();
+      }
+      g.restore();
+    });
+  }
+
   // What somebody is saying: a white balloon whose tail points at the speaker.
   function balloon(p, words) {
     g.font = `600 13px ${FONT}`;
@@ -441,11 +459,11 @@
 
     // Opponents
     [1, 2].forEach(p => {
-      const x = p === 1 ? 22 : WIDE - 22 - A.W - 6, y = 14;
-      const n = S.hands[p].length;
-      for (let i = 0; i < Math.min(3, n); i++) drawCard(null, x + i * 3, y + i * 3);
-      plate(p, x + A.W / 2 + 3, 156, 100, cardCount(n));
+      const x = p === 1 ? 63 : WIDE - 63;
+      pile(p, x, 82, 1);
+      plate(p, x, 156, 100, cardCount(S.hands[p].length));
     });
+    pile(0, WIDE - 66, 396, .85);
 
     // Your own tally sits between the left opponent and the middle.
     plate(0, 54, S.forhont === 0 ? 414 : 432, 92, `body: ${S.points[0]}`);
