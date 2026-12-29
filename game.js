@@ -103,7 +103,7 @@
   }
   function drawCard(c, x, y, dim, vivid) {
     g.save();
-    if (vivid) g.filter = 'brightness(.94) contrast(1.16) saturate(1.45)';
+    if (vivid) g.filter = 'brightness(.98) contrast(1.05) saturate(1.1)';
     g.shadowColor = 'rgba(0,0,0,.38)'; g.shadowBlur = 7 * SCALE; g.shadowOffsetY = 3 * SCALE;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(c ? A.card(c) : A.back(), x, y, A.W, A.H);
