@@ -693,7 +693,6 @@
     for (let n = 1; n <= S.hands[0].length; n++) {
       S.shown = n;
       pop(S.hands[0][n - 1]);
-      SFX.play('flick');
       render();
       await wait(80);
     }
