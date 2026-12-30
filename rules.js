@@ -181,15 +181,22 @@
     return list;
   }
 
-  // Whether a computer player doubles. part: 'game' or 'seven'; level: how often it was doubled.
-  function wantsDouble(hand, trump, part, level, isDeclarer) {
+  // Whether a computer player doubles. part: 'game', 'seven' or 'two'; level: how often it was
+  // doubled already. A little chance in it: they are sometimes brave and sometimes bluff.
+  function wantsDouble(hand, trump, part, level, isDeclarer, random = Math.random) {
     if (trump === null) return false;
+    // Flek and tutti come from the defenders, re and boty from the declarer.
+    if (isDeclarer !== (level % 2 === 1)) return false;
     const trumps = bySuit(hand, trump).length;
-    if (part === 'seven') return !isDeclarer && level === 0 && trumps >= 4;
-    if (part === 'two') return !isDeclarer && level === 0 && trumps >= 4;
+    if (part !== 'game') {
+      if (level === 0) return trumps >= 4 || (trumps === 3 && random() < .4);
+      if (level === 1) return trumps >= 6 || (trumps === 5 && random() < .75) || (trumps === 4 && random() < .4);
+      if (level === 2) return trumps >= 4 && random() < .6;
+      return trumps >= 6 && random() < .5;
+    }
     const power = trumps + hand.filter(c => c.r === 'A').length * 2 + hand.filter(c => c.r === '10').length +
       SUITS.filter(s => hasPair(hand, s)).length * 2;
-    return power >= (isDeclarer ? 14 : 11) + level * 2;
+    return power + random() * 3 >= [9.7, 11.6, 11, 14][level];
   }
 
   // Betl and durch play.

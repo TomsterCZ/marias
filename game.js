@@ -133,7 +133,7 @@
     parchment(x, y, w, h, lit);
     const colour = lit ? '#fff6dc' : choice.red ? RED : INK;
     if (choice.suit) {
-      g.drawImage(A.icon(choice.suit), x + w / 2 - 17, y + 7, 34, 34);
+      g.drawImage(A.icon(choice.suit), x + w / 2 - 21, y + 4, 42, 42);
       text(choice.label, x + w / 2, y + h - 11, 13, colour, 700);
     } else if (choice.cell) {
       // In the table the row and column name the game; the button only shows its price.
@@ -154,17 +154,14 @@
   }
 
   // Lays the current question out as a titled box of fields.
-  // A list of games as a table: a row for each game, a plain and a heart column,
-  // and apart from them betl and durch, which are played without trumps.
+  // A list of games as a table in the order of the auction: a row for each game, a plain and a
+  // heart column. Betl and durch have no trumps, so they have no heart game either.
   function gameTable(choices) {
-    const rows = [['Sedma', 0], ['Stovka', 2], ['Stosedm', 4], ['Dvě sedmy', 8], ['Sto a dvě sedmy', 10]]
-      .map(([name, i]) => [name, [i, i + 1].map(level => choices.find(c => c.level === level))])
+    const rows = [['Sedma', 0], ['Stovka', 2], ['Stosedm', 4], ['Betl', 6], ['Durch', 7], ['Dvě sedmy', 8], ['Sto a dvě sedmy', 10]]
+      .map(([name, i]) => [name, (i === 6 || i === 7 ? [i] : [i, i + 1]).map(level => choices.find(c => c.level === level))])
       .filter(([, cells]) => cells.some(Boolean));
-    const bare = choices.filter(c => c.level === 6 || c.level === 7);
     const rest = choices.filter(c => c.level === undefined);
-    const beside = bare.length && rest.length === 1 ? rest : [];
-    const below = beside.length ? [] : rest;
-    const height = 38 + (rows.length ? 22 + rows.length * 26 : 0) + (bare.length ? 46 : 0) + (below.length ? 32 : 0) + 6;
+    const height = 38 + (rows.length ? 22 + rows.length * 26 : 0) + (rest.length ? 32 : 0) + 6;
     const top = Math.max(56, Math.min(100, 300 - height)), x = CX - 172;
     board(top, height, 188);
     g.font = `600 15px ${FONT}`;
@@ -187,18 +184,8 @@
         y += 26;
       });
     }
-    const line = (list, w) => {
-      const left = CX - (list.length * (w + 8) - 8) / 2;
-      list.forEach((c, i) => { c.left = Boolean(c.price); button(c, left + i * (w + 8), y, w, 24); });
-    };
-    if (bare.length) {
-      g.fillStyle = 'rgba(232,205,140,.45)'; g.fillRect(x, y + 4, 344, 1);
-      caption('bez trumfů', CX, y + 14, 11);
-      y += 22;
-      line([...bare, ...beside], 108);
-      y += 24;
-    }
-    if (below.length) { y += 6; line(below, 108); }
+    const left = CX - (rest.length * 116 - 8) / 2;
+    rest.forEach((c, i) => button(c, left + i * 116, y + 6, 108, 24));
   }
 
   // The dark board a question is written on.
@@ -265,14 +252,36 @@
   const plateEdge = p => (p ? 156 + (S.forhont === p ? 70 : 52) : S.forhont === 0 ? 414 : 432);
   const tagTop = p => (p ? plateEdge(p) + 4 : plateEdge(p) - 28);
 
+  const partName = part => part === 'two' ? 'dvě sedmy' : part === 'seven' ? 'sedmu'
+    : hasHundred() ? 'stovku' : plain() ? S.contract : 'hru';
+  // The parts of the game that somebody has doubled, each with a chip under the game's tag.
+  const doubled = () => ['game', 'seven', 'two'].filter(part => S.doubles[part]);
+  const CHIPS = ['#c4571c', '#7b2f8f', '#b8860b', '#14110d'];
+  // How far the tag and its chips reach from where the tag starts.
+  const tagSize = () => 24 + doubled().length * 23;
+
+  function chips(x, y, w, up) {
+    doubled().forEach((part, i) => {
+      const n = S.doubles[part], top = up ? y - 23 * (i + 1) : y + 27 + 23 * i;
+      g.fillStyle = CHIPS[n - 1]; g.beginPath(); g.roundRect(x, top, w, 20, 10); g.fill();
+      g.strokeStyle = '#ffe9a8'; g.lineWidth = 1.6; g.stroke();
+      text(`${DOUBLES[n - 1].toUpperCase()} na ${partName(part)}  ×${2 ** n}`, x + w / 2, top + 11, 12, '#fff6dc', 700);
+    });
+  }
+
   // What is being played, attached to the box of whoever plays it.
   function gameTag() {
     const p = S.declarer, name = cap(title());
     const icons = plain() ? [] : [S.trump !== 'hearts' && S.trump, two() && S.push].filter(Boolean);
     g.font = `700 13px ${FONT}`;
-    const words = g.measureText(name).width, w = Math.max(100, words + icons.length * 21 + 18);
+    const words = g.measureText(name).width, w = Math.max(doubled().length ? 132 : 100, words + icons.length * 21 + 18);
     const x = p === 0 ? 8 : p === 1 ? 13 : WIDE - 13 - w, y = tagTop(p);
     parchment(x, y, w, 24, true);
+    // A doubled game gets a golden rim as well.
+    if (doubled().length) {
+      g.strokeStyle = '#ffcf4a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - 1, y - 1, w + 2, 26, 6); g.stroke();
+    }
+    chips(x, y, w, p === 0);
     const start = x + (w - words - icons.length * 21) / 2;
     text(name, start + words / 2, y + 13, 13, '#fff6dc', 700);
     icons.forEach((suit, i) => {
@@ -313,7 +322,8 @@
     const x = p === 2 ? WIDE - w - 8 : 8;
     // Below an opponent's box, above yours, and past the game tag if one is there.
     const beyond = tagged() && S.declarer === p;
-    const y = p ? (beyond ? tagTop(p) + 24 : plateEdge(p)) + 13 : (beyond ? tagTop(p) : plateEdge(p)) - h - 13;
+    const y = p ? (beyond ? tagTop(p) + tagSize() : plateEdge(p)) + 13
+      : (beyond ? tagTop(p) - tagSize() + 24 : plateEdge(p)) - h - 13;
     const tip = p === 2 ? x + w - 40 : x + 40;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 10 * SCALE; g.shadowOffsetY = 3 * SCALE;
@@ -358,11 +368,12 @@
   }
 
   // What the deal was worth and how everyone stands.
+  const TALON = .72;     // the size of the talon cards in the accounting
   function summary() {
     const { title, note, heading, rows, total, changes } = S.summary;
     const pad = 28, w = 420, x = CX - w / 2, talon = S.talon.length;
     const height = 56 + (note ? 18 : 0) + 24 + rows.reduce((h, r) => h + (r[3] ? 34 : 22), 0) + 36 +
-      changes.length * 21 + (talon ? A.H + 16 : 4);
+      changes.length * 21 + (talon ? A.H * TALON + 16 : 4);
     const top = Math.max(6, (480 - height - 40) / 2);
     parchment(x, top, w, height);
     text(title, CX, top + 24, 17, INK, 700);
@@ -403,9 +414,10 @@
     });
     if (talon) {
       // The talon is shown once the deal is settled.
-      y += A.H / 2 - 8;
+      const w = A.W * TALON, h = A.H * TALON;
+      y += h / 2 - 8;
       left('talon', x + pad, 11, FADED);
-      S.talon.forEach((c, i) => smallCard(c, CX - A.W - 4 + i * (A.W + 8), y - A.H / 2, 1));
+      S.talon.forEach((c, i) => smallCard(c, CX - w - 4 + i * (w + 8), y - h / 2, TALON));
     }
     S.choices.forEach(c => button(c, CX - 80, top + height + 8, 160, 30));
   }
@@ -537,6 +549,7 @@
     // Whatever the game is asking right now.
     if (S.phase === 'over') summary();
     else if (S.choices) dialog();
+    if (S.pop) drawPop();
     if (S.fx) FX.draw(g, S.fx, since, WIDE, 480, FONT);
   }
 
@@ -850,8 +863,6 @@
   // Flek, re, tutti, boty: the two sides take turns for as long as one of them raises.
   async function doubling() {
     let open = two() ? (hasHundred() ? ['game', 'two'] : ['two']) : hasSeven() ? ['game', 'seven'] : ['game'];
-    const partName = part => part === 'two' ? 'dvě sedmy' : part === 'seven' ? 'sedmu'
-      : hasHundred() ? 'stovku' : plain() ? S.contract : 'hru';
     for (let level = 0; level < DOUBLES.length && open.length; level++) {
       const side = level % 2 === 0 ? [1, 2].map(n => (S.declarer + n) % 3) : [S.declarer];
       const raised = [];
@@ -973,11 +984,34 @@
   }
 
   // Scores the unplayed tricks: all points and marriages to whoever holds them.
+  async function popUp(words, more) {
+    const pop = S.pop = { words, more, start: Date.now() };
+    if (typeof requestAnimationFrame === 'function') {
+      const frameOf = () => { if (S.pop === pop && Date.now() - pop.start < 250) { render(); requestAnimationFrame(frameOf); } };
+      requestAnimationFrame(frameOf);
+    }
+    render();
+    await wait(2200);
+    S.pop = null;
+  }
+
+  // The pop-up grows in with a small overshoot.
+  function drawPop() {
+    const k = Math.min(1, (Date.now() - S.pop.start) / 220);
+    g.save();
+    g.translate(CX, 210); g.scale(.6 + .4 * k + Math.sin(k * Math.PI) * .12, .6 + .4 * k + Math.sin(k * Math.PI) * .12);
+    g.globalAlpha = k;
+    parchment(-150, -40, 300, 80);
+    text(S.pop.words, 0, -10, 24, RED, 700);
+    text(S.pop.more, 0, 20, 14, INK, 400);
+    g.restore();
+  }
+
   async function layDown() {
     const p = S.turn;
-    S.busy = true; S.locked = true; S.message = 'Dál je to ložené.';
-    render();
-    await wait(1600);
+    S.busy = true; S.locked = true; S.message = ''; S.say = ['', '', ''];
+    // It pops up over the table for a while, and then comes the accounting.
+    await popUp('Dál je to ložené!', p === 0 ? 'Zbytek je tvůj.' : `Zbytek bere ${NAMES[p]}.`);
     if (!plain()) {
       S.points[p] += S.hands.flat().reduce((v, c) => v + R.points(c), 0) + 10;
       S.hands.forEach((hand, who) => hand.filter(c => c.r === 'Q').forEach(c => {

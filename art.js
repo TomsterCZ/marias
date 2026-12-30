@@ -78,7 +78,7 @@
   for (const suit of ['hearts', 'bells', 'leaves', 'acorns']) {
     const img = new Image();
     img.onload = () => window.redraw && window.redraw();
-    img.src = `cards/suit-${suit}.png?v=7`;
+    img.src = `cards/suit-${suit}.png?v=8`;
     icons[suit] = img;
   }
   const icon = suit => icons[suit];
