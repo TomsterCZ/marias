@@ -324,47 +324,52 @@
     });
   }
 
-  // Keep the caller's face-up marker in sequence even when somebody
-  // else took that trick. The real card stays in the winner's packet.
-  function pile(p, x, y, k) {
+  // One throw per completed trick. Repainting the table must not move cards.
+  function throwAngles() {
+    const turn = range => (Math.random() * 2 - 1) * range;
+    return {
+      face: turn(.085), packet: turn(.095), dx: turn(3), dy: turn(2),
+      edges: [turn(.04), turn(.04), turn(.04)]
+    };
+  }
+
+  // Lay each announced svršek upright in its caller's pile, even if the
+  // trick went elsewhere. Later packets lie across it, below the portrait.
+  function pile(p) {
     const rows = [];
+    let count = 0;
     for (const trick of S.taken) {
       const call = trick.cards.find(c => c.player === p && c.called);
-      if (call) rows.push({ call });
-      if (trick.winner === p) rows.push({ packet: true });
+      if (call) rows.push({ card: call.card, index: count++, angle: trick.angle });
+      if (trick.winner === p) rows.push({ angle: trick.angle });
     }
     if (!rows.length) return;
-    const calls = rows.filter(r => r.call).length;
-    const packets = rows.length - calls;
-    const step = calls ? Math.min(7, Math.max(7, 144 - 57 - 20 * calls) / Math.max(1, packets)) : 6;
-    const gap = calls ? Math.min(42, (144 - 57 - step * packets) / calls) : 0;
-    const height = calls * gap + packets * step + (calls ? 55 : 68);
-    g.save();
-    g.translate(x, y); g.scale(k, k);
-    let at = -height / 2;
-    rows.forEach(({call}, i) => {
+    const stride = count > 3 ? 45 : 49;
+    const width = Math.max(121, A.W + stride * (count - 1));
+    const left = p === 1 ? 10 : WIDE - width - 10;
+    const top = p ? 10 : count >= 3 ? 265 : 319;
+    let packet = 0;
+    for (const {card, index, angle} of rows) {
       g.save();
-      if (call) {
-        // Show the portrait, suit and value above the next packet.
-        g.translate(-53, at);
-        smallCard(call.card, 0, 0, .51);
-        g.fillStyle = call.called === 40 ? '#8e241c' : '#203e31';
-        g.strokeStyle = '#edd39a'; g.lineWidth = .9;
-        g.beginPath(); g.roundRect(31, .5, 43, 18, 8); g.fill(); g.stroke();
-        g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(41, 9.5, 7.5, 0, Math.PI * 2); g.fill();
-        g.drawImage(A.icon(call.card.s), 34, 2.5, 14, 14);
-        text(String(call.called), 60, 10, 12, '#fff6dc', 700);
-        at += gap;
+      if (card) {
+        const start = left + (width - A.W - stride * (count - 1)) / 2;
+        g.translate(start + A.W / 2 + index * stride, top + A.H / 2 + angle.dy);
+        g.rotate(angle.face + (index - (count - 1) / 2) * .045);
+        drawCard(card, -A.W / 2, -A.H / 2);
       } else {
-        g.translate((calls ? 16 : 0) + (i % 2 ? 3 : -3), at + (calls ? 25 : 33));
-        g.rotate(Math.PI / 2 + (i % 2 ? .045 : -.045));
-        g.scale(calls ? .57 : .77, calls ? .57 : .77);
-        for (let j = 0; j < 3; j++) drawCard(null, -A.W / 2 + j, -A.H / 2 - j);
-        at += step;
+        const inset = count > 2 ? 88 : 72;
+        const cx = p === 1 ? inset : WIDE - inset;
+        const cy = top + (count ? 92 : 56) + packet++ * (count ? 1 : 3);
+        g.translate(cx + angle.dx, cy + angle.dy);
+        g.rotate(Math.PI / 2 + angle.packet);
+        angle.edges.forEach((tilt, i) => {
+          g.save(); g.rotate(tilt);
+          drawCard(null, -A.W / 2 + i, -A.H / 2 - i);
+          g.restore();
+        });
       }
       g.restore();
-    });
-    g.restore();
+    }
   }
 
   // What somebody is saying: a white balloon whose tail points at the speaker.
@@ -543,10 +548,10 @@
     // Opponents
     [1, 2].forEach(p => {
       const x = p === 1 ? 63 : WIDE - 63;
-      pile(p, x, 82, 1);
+      pile(p);
       plate(p, x, 156, 100, cardCount(S.hands[p].length));
     });
-    pile(0, WIDE - 66, 396, .85);
+    pile(0);
 
     // Your own tally sits between the left opponent and the middle.
     plate(0, 54, S.forhont === 0 ? 414 : 432, 92, `body: ${S.points[0]}`);
@@ -575,7 +580,6 @@
       drawCard(t.card, ...spot[t.player].map((to, i) => from[t.player][i] + (to - from[t.player][i]) * eased));
       if (done < 1) animate();
     });
-    if (S.bubble) { panel(S.bubble.x, S.bubble.y, 58, 34, '#f6dd8f'); text(S.bubble.text, S.bubble.x + 29, S.bubble.y + 18, 18, '#24261f', 700); }
 
     // Your hand
     const hand = S.hands[0];
@@ -764,6 +768,7 @@
 
   async function deal() {
     menu.hidden = false;
+    menu.style.left = '20%';
     lift.clear();
     const d = R.livelyDeck(pack);
     const forhont = round++ % 3;
@@ -771,7 +776,7 @@
       forhont, declarer: forhont, hands: [[], [], []], talon: [], trick: [], played: [], picked: [], say: ['', '', ''],
       points: [0, 0, 0], marriages: [[], [], []], doubles: { game: 0, seven: 0, two: 0 }, level: -1, contract: null,
       trump: null, push: null, taken: [], sevenWon: false, turn: forhont, phase: 'auction', busy: false, message: '',
-      result: '', bubble: null, choices: null, fresh: [], log: [], shown: 0
+      result: '', choices: null, fresh: [], log: [], shown: 0
     };
     for (let p = 0; p < 3; p++) S.hands[(forhont + p) % 3] = d.splice(0, 5);
     const talon = d.splice(0, 2);
@@ -801,6 +806,7 @@
     S.say = ['', '', ''];
     S.say[S.declarer] = S.call;
     // The forhont leads, except in betl and durch, where the lone player does.
+    menu.style.left = '46%';
     S.phase = 'play'; S.turn = plain() ? S.declarer : S.forhont;
     sort(S.hands[0]);
     S.message = S.turn === 0 ? 'Vynášíte.' : `${NAMES[S.turn]} vynáší.`;
@@ -1003,12 +1009,11 @@
       SFX.announce(called, [0, -.32, .32][p]);
       S.points[p] += called;
       S.marriages[p].push(called);
-      S.bubble = { text: String(called), x: [CX + 45, CX - 190, CX + 132][p], y: [200, 110, 110][p] };
     }
     render();
     if (S.trick.length < 3) {
       await wait(called ? 800 : 220);
-      S.busy = false; S.bubble = null; S.turn = (p + 1) % 3;
+      S.busy = false; S.turn = (p + 1) % 3;
       return next();
     }
     const win = S.trick[R.winnerIndex(S.trick, trumpInPlay())];
@@ -1023,8 +1028,8 @@
       S.points[win.player] += 10;
       S.sevenWon = win.card.s === S.trump && win.card.r === '7' && win.player === S.declarer;
     }
-    S.taken.push({ winner: win.player, card: win.card, cards: S.trick.slice() });
-    S.trick = []; S.bubble = null; S.busy = false; S.turn = win.player;
+    S.taken.push({ angle: throwAngles(), winner: win.player, card: win.card, cards: S.trick.slice() });
+    S.trick = []; S.busy = false; S.turn = win.player;
     // Betl is lost with the first trick taken, durch with the first one missed.
     const broken = (S.contract === 'betl' && win.player === S.declarer) ||
       (S.contract === 'durch' && win.player !== S.declarer);
@@ -1038,6 +1043,7 @@
     const d = S.declarer;
     const changes = [0, 1, 2].map(p => (p === d ? each * 2 : -each) * UNIT);
     changes.forEach((c, p) => { purse[p] += c; });
+    menu.style.left = '20%';
     S.phase = 'over'; S.say = ['', '', ''];
     // Gather the cards as they lie: the tricks, then whatever was left unplayed.
     const cards = [...S.taken.flatMap(t => t.cards.map(x => x.card)), ...S.hands.flat(), ...S.talon];
