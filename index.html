@@ -8,16 +8,43 @@
   html, body { margin: 0; height: 100%; background: #0a1f16; }
   body { display: flex; align-items: center; justify-content: center; }
   canvas { display: block; cursor: pointer; }
+  main { position: relative; container-type: inline-size; width: min(100vw, 200vh); }
+  button, dialog { font-family: Charter, Georgia, serif; }
+  button { cursor: pointer; color: #382414; border: 1px solid #987543; border-radius: 7px;
+    background: linear-gradient(#fff9e9,#e7d4ab); font-weight: bold; padding: .65em .9em; }
+  button:hover, button:focus-visible { outline: 2px solid #cf9f51; outline-offset: 2px; }
+  #menu { position: absolute; top: 2%; left: 20%; font-size: 1.65cqw;
+    color: #fff3d4; background: #103c2bd9; border-color: #dec38a99; }
+  dialog { box-sizing: border-box; width: min(92vw, 360px); padding: 24px; color: #392515;
+    background: linear-gradient(#fff7e2,#e7d5b0); border: 3px double #8a693a;
+    border-radius: 14px; text-align: center; box-shadow: 0 12px 40px #0006; }
+  dialog::backdrop { background: #031c16a8; }
+  h2 { margin: 0; }
+  p { line-height: 1.4; }
+  dialog button { display: block; width: 100%; margin-top: 9px; font-size: 16px; }
+  #resume { color: #fff4d8; background: linear-gradient(#ac3426,#781b17); }
 </style>
 </head>
 <body>
+<main>
 <canvas id="table" width="640" height="480"></canvas>
-<script src="rules.js?v=42"></script>
-<script src="art.js?v=42"></script>
-<script src="phrases.js?v=42"></script>
-<script src="fx.js?v=42"></script>
-<script src="sounds.js?v=42"></script>
-<script src="sound.js?v=42"></script>
-<script src="game.js?v=42"></script>
+<button id="menu" hidden aria-haspopup="dialog" title="Nabídka hry (Esc)">☰ Hra</button>
+</main>
+<dialog id="pause" aria-labelledby="heading">
+  <h2 id="heading">Přestávka</h2>
+  <p>Nová hra i ukončení smažou dosavadní skóre. Každý pak začne se 100 Kč.</p>
+  <button id="resume" autofocus>Pokračovat</button>
+  <button id="restart">Hrát znovu od začátku</button>
+  <button id="exit">Ukončit hru</button>
+</dialog>
+<script src="rules.js?v=43"></script>
+<script src="art.js?v=43"></script>
+<script src="phrases.js?v=43"></script>
+<script src="fx.js?v=43"></script>
+<script src="sounds.js?v=43"></script>
+<script src="whip.js?v=43"></script>
+<script src="trumpet.js?v=43"></script>
+<script src="sound.js?v=43"></script>
+<script src="game.js?v=43"></script>
 </body>
 </html>

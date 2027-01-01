@@ -29,7 +29,41 @@
   let S, hits = [], purse = [10000, 10000, 10000], round = 0, pack = null;
   // Keyboard cursor: which row (buttons or cards) and which item in it.
   const kb = { on: false, row: 'cards', card: 0, button: 0 };
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const menu = document.getElementById('menu');
+  const pause = document.getElementById('pause');
+  // A pending timer belongs to its deal. Never resume an abandoned deal
+  // after the player returns to the title screen or starts a new session.
+  function duringDeal(promise) {
+    const owner = S;
+    return new Promise(resolve => {
+      const advance = () => {
+        if (S !== owner) return;
+        if (pause.open) pause.addEventListener('close', advance, { once: true });
+        else resolve();
+      };
+      promise.then(advance);
+    });
+  }
+  const wait = ms => duringDeal(new Promise(r => setTimeout(r, ms)));
+  function openMenu() {
+    if (S.phase !== 'welcome' && !pause.open) pause.showModal();
+  }
+  function reset(restart) {
+    pause.close();
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0; lift.clear(); mouse = hover = pack = null;
+    Object.assign(kb, { on: false, row: 'cards', card: 0, button: 0 });
+    round = 0; purse = [10000, 10000, 10000];
+    if (restart) return deal();
+    menu.hidden = true;
+    S = { phase: 'welcome', choices: [{ label: 'Rozdat karty', action: deal }] };
+    render();
+  }
+  menu.onclick = openMenu;
+  document.getElementById('resume').onclick = () => pause.close();
+  document.getElementById('restart').onclick = () => reset(true);
+  document.getElementById('exit').onclick = () => reset(false);
+  pause.addEventListener('close', () => menu.blur());
 
   const order = c => R.SUITS.indexOf(c.s) * 10 + R.strength(c, S && plain());
   const plain = () => S.contract === 'betl' || S.contract === 'durch';
@@ -591,7 +625,7 @@
 
   // The impact over the table when somebody doubles; it bursts from their side.
   async function bang(p, level, parts) {
-    const fx = { x: CX + [0, -119, 119][p], y: [270, 190, 190][p], level,
+    const fx = { x: CX + [0, -140, 140][p], y: [270, 190, 190][p], level,
       word: `${DOUBLES[level].toUpperCase()}!`, sub: `na ${parts}`, start: Date.now() };
     S.fx = fx;
     SFX.play('whip', [0, -.38, .38][p], level);
@@ -624,6 +658,9 @@
   }
 
   document.addEventListener('keydown', e => {
+    if (pause.open) return;
+    if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); openMenu(); return; }
+    if (e.target === menu && (e.key === 'Enter' || e.key === ' ')) return;
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(e.key)) return;
     e.preventDefault();
     hover = null;
@@ -726,6 +763,7 @@
   }
 
   async function deal() {
+    menu.hidden = false;
     lift.clear();
     const d = R.livelyDeck(pack);
     const forhont = round++ % 3;
@@ -741,7 +779,7 @@
     for (let p = 0; p < 3; p++) S.hands[(forhont + p) % 3].push(...d.splice(0, 5));
     sort(S.hands[0]);
     render();
-    await SFX.ready();
+    await duringDeal(SFX.ready());
     SFX.play('riffle');
     await wait(210);
     for (let n = 1; n <= S.hands[0].length; n++) {
@@ -962,6 +1000,7 @@
     S.busy = true;
     S.message = '';
     if (called) {
+      SFX.announce(called, [0, -.32, .32][p]);
       S.points[p] += called;
       S.marriages[p].push(called);
       S.bubble = { text: String(called), x: [CX + 45, CX - 190, CX + 132][p], y: [200, 110, 110][p] };
@@ -1106,6 +1145,5 @@
 
   window.redraw = render;
   if (window.addEventListener) window.addEventListener('resize', () => { fit(); render(); });
-  S = { phase: 'welcome', choices: [{ label: 'Rozdat karty', action: deal }] };
-  render();
+  reset(false);
 })();
