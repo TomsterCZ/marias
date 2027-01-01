@@ -2,34 +2,34 @@
 window.PHRASES = {
  "trumps": [
   "Která bude trumfová",
-  "Zvol si trumfy"
+  "Jaké zvolíte trumfy"
  ],
  "talon": [
-  "Odlož talon",
-  "Něco zahoď",
-  "Odhoď talon"
+  "Odložte do talonu",
+  "Vyberte do talonu",
+  "Dejte do talonu"
  ],
  "turn": [
-  "Je to na tobě",
-  "Hraj !",
-  "Hraješ"
+  "Je to na Vás",
+  "Hrajte, prosím!",
+  "Jste na řadě"
  ],
  "askOthers": [
-  "Co ty na to ?",
-  "Co tomu říkáš ?",
-  "Co povíš ?"
+  "Co Vy na to?",
+  "Co tomu říkáte?",
+  "Co povíte?"
  ],
  "accept": [
   "Já se dál neptám",
   "To by stačilo",
-  "Tak se předveď",
+  "Tak se předveďte",
   "Mně to stačí",
-  "Je to tvoje",
+  "Je to Vaše",
   "Pásnu si",
   "Pas",
   "Už toho bylo dost",
   "Jen si hrajte",
-  "Hraj si, hraj...",
+  "Jen hrajte, hrajte…",
   "Dobrá"
  ],
  "offer": [
@@ -59,23 +59,23 @@ window.PHRASES = {
  "flekSeven": [
   "Flek na sedmu",
   "Na sedmu",
-  "Tu sedmu ti poskvrním"
+  "Tu sedmu Vám poskvrním"
  ],
  "tutti": [
   "TUTTI!"
  ],
  "illegal": [
-  "Nezkoušej to na mě",
-  "Co blbneš",
-  "Co to zkoušíš",
+  "Nezkoušejte to na mě",
+  "Ale no tak, pane",
+  "Co to zkoušíte",
   "To nejde",
   "To se nesmí",
   "Ale no tak",
   "To by byl renonc",
   "No tak, příteli",
-  "Ale kamaráde",
-  "To nemůžeš",
-  "To bohužel nesmíš"
+  "Ale pane",
+  "To nemůžete",
+  "To bohužel nesmíte"
  ],
  "talonIllegal": [
   "To přeci nejde",
@@ -89,15 +89,15 @@ window.PHRASES = {
   "Jedeme dál"
  ],
  "won": [
-  "Vyhrál jsi",
-  "Získal jsi"
+  "Vyhrál jste",
+  "Získal jste"
  ],
  "lost": [
-  "Stálo tě to",
-  "Přišel jsi o",
-  "Prohrál jsi",
-  "Tratíš",
-  "Ztratil jsi"
+  "Stálo Vás to",
+  "Přišel jste o",
+  "Prohrál jste",
+  "Tratíte",
+  "Ztratil jste"
  ],
  "red": [
   "To celé v červených:",
@@ -121,32 +121,32 @@ window.PHRASES = {
   "Zbytek sedí",
   "Ostatní je v pořádku"
  ],
- "takeTalon": ["Vezmeš si talon", "Podíváš se", "Chceš se kouknout", "Chceš se podívat"],
+ "takeTalon": ["Vezmete si talon", "Podíváte se", "Chcete se kouknout", "Chcete se podívat"],
  "have": [
   "Mám",
-  "To víš, že mám",
+  "To víte, že mám",
   "Zajisté",
-  "Neboj, přijde",
+  "Nebojte, přijde",
   "Proč ne",
   "Koukám na to"
  ],
  "giveUp": [
-  "To si hraj sám",
-  "Jsem na tebe zvědav",
-  "Bav se, jak umíš",
+  "To si hrajte sám",
+  "Jsem na Vás zvědav",
+  "Bavte se, jak umíte",
   "To neberu",
   "Nemám"
  ],
  "stop": [
   "Já se dál neptám",
   "To by stačilo",
-  "Tak se předveď",
+  "Tak se předveďte",
   "Pásnu si",
   "Už toho bylo dost",
   "Jen si hrajte"
  ],
  "call": [
-  "Co vy na to?",
+  "Co Vy na to?",
   "Poslouchám",
   "Jsem jediné ucho",
   "Tak se ukažte",

@@ -15,7 +15,7 @@
   }
   fit();
 
-  const NAMES = ['Ty', 'pan Glaubitz', 'pan Jelínek'];
+  const NAMES = ['Vy', 'pan Glaubitz', 'pan Jelínek'];
   // Money is kept in haléře. The plain game is played for twenty.
   const TO = ['', 'panu Glaubitzovi', 'panu Jelínkovi'];
   const OF = ['', 'pana Glaubitze', 'pana Jelínka'];
@@ -243,8 +243,8 @@
   function offering() {
     if (!S.duel) return 'Licitace';
     const [asker, holder] = S.duel;
-    if (asker === 0 && S.level < 0) return 'Co budeš hrát?';
-    return asker === 0 ? `Nabízíš ${TO[holder]}` : `${NAMES[asker]} nabízí ${holder === 0 ? 'tobě' : TO[holder]}`;
+    if (asker === 0 && S.level < 0) return 'Co budete hrát?';
+    return asker === 0 ? `Nabízíte ${TO[holder]}` : `${NAMES[asker]} nabízí ${holder === 0 ? 'Vám' : TO[holder]}`;
   }
 
   const tagged = () => S.level >= 0 && S.phase !== 'auction' && S.phase !== 'over';
@@ -290,22 +290,47 @@
     });
   }
 
-  // The tricks a player has taken: each one a small packet of backs, laid a little askew.
+  // Keep the caller's face-up marker in sequence even when somebody
+  // else took that trick. The real card stays in the winner's packet.
   function pile(p, x, y, k) {
-    if (S.phase === 'over') return;
-    const jitter = n => { const v = Math.sin(n * 91.7 + p * 17.3) * 43758.5453; return v - Math.floor(v) - .5; };
-    S.taken.filter(t => t.winner === p).forEach((t, n) => {
+    const rows = [];
+    for (const trick of S.taken) {
+      const call = trick.cards.find(c => c.player === p && c.called);
+      if (call) rows.push({ call });
+      if (trick.winner === p) rows.push({ packet: true });
+    }
+    if (!rows.length) return;
+    const calls = rows.filter(r => r.call).length;
+    const packets = rows.length - calls;
+    const step = calls ? Math.min(7, Math.max(7, 144 - 57 - 20 * calls) / Math.max(1, packets)) : 6;
+    const gap = calls ? Math.min(42, (144 - 57 - step * packets) / calls) : 0;
+    const height = calls * gap + packets * step + (calls ? 55 : 68);
+    g.save();
+    g.translate(x, y); g.scale(k, k);
+    let at = -height / 2;
+    rows.forEach(({call}, i) => {
       g.save();
-      g.translate(x + (n % 2 ? 7 : -7) + jitter(n) * 6, y + (n - 4) * 2.5);
-      g.rotate((n % 2 ? .2 : -.2) + jitter(n + 40) * .25);
-      g.scale(k, k);
-      for (let i = 0; i < 3; i++) {
-        g.save(); g.rotate(jitter(n * 3 + i + 80) * .09);
-        drawCard(null, -A.W / 2 + i * 1.5, -A.H / 2 - i * 1.5);
-        g.restore();
+      if (call) {
+        // Show the portrait, suit and value above the next packet.
+        g.translate(-53, at);
+        smallCard(call.card, 0, 0, .51);
+        g.fillStyle = call.called === 40 ? '#8e241c' : '#203e31';
+        g.strokeStyle = '#edd39a'; g.lineWidth = .9;
+        g.beginPath(); g.roundRect(31, .5, 43, 18, 8); g.fill(); g.stroke();
+        g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(41, 9.5, 7.5, 0, Math.PI * 2); g.fill();
+        g.drawImage(A.icon(call.card.s), 34, 2.5, 14, 14);
+        text(String(call.called), 60, 10, 12, '#fff6dc', 700);
+        at += gap;
+      } else {
+        g.translate((calls ? 16 : 0) + (i % 2 ? 3 : -3), at + (calls ? 25 : 33));
+        g.rotate(Math.PI / 2 + (i % 2 ? .045 : -.045));
+        g.scale(calls ? .57 : .77, calls ? .57 : .77);
+        for (let j = 0; j < 3; j++) drawCard(null, -A.W / 2 + j, -A.H / 2 - j);
+        at += step;
       }
       g.restore();
     });
+    g.restore();
   }
 
   // What somebody is saying: a white balloon whose tail points at the speaker.
@@ -740,7 +765,7 @@
     // The forhont leads, except in betl and durch, where the lone player does.
     S.phase = 'play'; S.turn = plain() ? S.declarer : S.forhont;
     sort(S.hands[0]);
-    S.message = S.turn === 0 ? 'Vynášíš.' : `${NAMES[S.turn]} vynáší.`;
+    S.message = S.turn === 0 ? 'Vynášíte.' : `${NAMES[S.turn]} vynáší.`;
     // No card may be played until the opening pause is over, or two play loops would run.
     S.busy = true;
     render();
@@ -778,9 +803,9 @@
         break;
       }
       const to = holder ? `, ${VOC[holder]}` : '';
-      await say(asker, `${next ? phrase('offer') : 'Vidíš aspoň'} ${next ? L[next].name.toLowerCase() : 'sedmu'}${to}?`);
+      await say(asker, `${next ? phrase('offer') : 'Vidíte aspoň'} ${next ? L[next].name.toLowerCase() : 'sedmu'}${to}?`);
       S.level = next; S.declarer = asker;
-      S.log.push(`${asker ? NAMES[asker] : 'ty'}: ${L[next].name.toLowerCase()}`);
+      S.log.push(`${asker ? NAMES[asker] : 'Vy'}: ${L[next].name.toLowerCase()}`);
       let have;
       if (holder === 0) {
         have = await ask(`… ${L[next].name.toLowerCase()} ?`,
@@ -792,7 +817,7 @@
       }
       if (!have) return asker;
       S.declarer = holder;
-      S.log.push(`${holder ? NAMES[holder] : 'ty'}: mám`);
+      S.log.push(`${holder ? NAMES[holder] : 'Vy'}: mám`);
       first = false;
     }
     return holder;
@@ -844,7 +869,7 @@
       return true;
     }
     for (;;) {
-      S.talon = await pickTalon(`${phrase('talon')}: dvě karty.`);
+      S.talon = await pickTalon(`${phrase('talon')} dvě karty.`);
       // Aces and tens may only be put away for betl, durch and dvě sedmy.
       const rich = S.talon.some(R.points);
       const suits = level => R.SUITS.filter(s => R.SUITS.some(x => R.allowed(level, hand, s, x)));
@@ -855,7 +880,7 @@
       const stuck = !L.some((l, i) => i >= bid && suits(i).length);
       if (bid === 0 || stuck) extra.push({ label: 'Složit', value: 'fold' });
       S.phase = 'bid';
-      const level = await ask(open.length ? 'Co budeš hrát?' : 'S tímhle talonem to nejde.',
+      const level = await ask(open.length ? 'Co budete hrát?' : 'S tímhle talonem to nejde.',
         [...open.map(i => levelChoice(i)), ...extra]);
       if (level === 'fold') return false;
       if (level !== 'back') {
@@ -889,7 +914,7 @@
         if (two() && p !== S.declarer && S.hands[p].filter(c => c.s === S.push).length >= 4) left = left.filter(x => x !== 'two');
         if (p === 0) {
           while (left.length) {
-            const part = await ask(`${title()}: chceš dát ${DOUBLES[level].toLowerCase()}?`, [
+            const part = await ask(`${title()}: chcete dát ${DOUBLES[level].toLowerCase()}?`, [
               ...left.map(x => ({ label: `${DOUBLES[level]} na ${partName(x)}`, value: x })),
               { label: raised.length ? 'Hotovo' : 'Dobrý', value: null }]);
             if (!part) break;
@@ -931,7 +956,7 @@
   async function play(p, card) {
     const called = plain() ? 0 : R.marriage(S.hands[p], card, S.trump);
     remove(S.hands[p], card);
-    S.trick.push({ player: p, card, at: Date.now() });
+    S.trick.push({ player: p, card, called, at: Date.now() });
     SFX.play('flick');
     S.played.push(card);
     S.busy = true;
@@ -948,7 +973,7 @@
       return next();
     }
     const win = S.trick[R.winnerIndex(S.trick, trumpInPlay())];
-    S.message = win.player === 0 ? 'Bereš štych.' : `${NAMES[win.player]} bere štych.`;
+    S.message = win.player === 0 ? 'Berete štych.' : `${NAMES[win.player]} bere štych.`;
     render();
     await wait(900);
     SFX.play('swish');
@@ -969,7 +994,7 @@
   }
 
   // Settles the deal: each defender pays the declarer "each" units, or is paid if it is negative.
-  const whose = () => (S.declarer ? `Hra ${OF[S.declarer]}` : 'Tvoje hra');
+  const whose = () => (S.declarer ? `Hra ${OF[S.declarer]}` : 'Vaše hra');
   function settle(each, heading, rows, note = '') {
     const d = S.declarer;
     const changes = [0, 1, 2].map(p => (p === d ? each * 2 : -each) * UNIT);
@@ -1028,7 +1053,7 @@
     const p = S.turn;
     S.busy = true; S.locked = true; S.message = ''; S.say = ['', '', ''];
     // It pops up over the table for a while, and then comes the accounting.
-    await popUp('Dál je to ložené!', p === 0 ? 'Zbytek je tvůj.' : `Zbytek bere ${NAMES[p]}.`);
+    await popUp('Dál je to ložené!', p === 0 ? 'Zbytek je Váš.' : `Zbytek bere ${NAMES[p]}.`);
     if (!plain()) {
       S.points[p] += S.hands.flat().reduce((v, c) => v + R.points(c), 0) + 10;
       S.hands.forEach((hand, who) => hand.filter(c => c.r === 'Q').forEach(c => {
