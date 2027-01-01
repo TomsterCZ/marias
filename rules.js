@@ -48,6 +48,20 @@
     return d.slice(cut).concat(d.slice(0, cut));
   }
 
+  // Same five–talon–five layout as the table. Give a quiet deal one
+  // extra shuffle, without favouring a particular player or looking in the talon.
+  function livelyDeck(pack, random = Math.random) {
+    const draw = () => pack ? roughShuffle(pack, random, 1 + Math.floor(random() * 3)) : deck(random);
+    const first = draw();
+    if (random() < .25) return first;
+    const bids = d => [0, 5, 10].filter(i =>
+      options(d.slice(i, i + 5).concat(d.slice(i + 17, i + 22))).length).length;
+    const n = bids(first);
+    if (n >= 2 || (n === 1 && random() < .65)) return first;
+    const second = draw();
+    return bids(second) > n ? second : first;
+  }
+
   // Does card b beat card a, where a is currently winning the trick?
   function beats(b, a, trump) {
     if (b.s === a.s) return strength(b, trump === null) > strength(a, trump === null);
@@ -87,7 +101,7 @@
   function chooseTalon(hand, trump, keep = null) {
     const cost = c => {
       let v = strength(c) + bySuit(hand, c.s).length * 2;
-      if (c.s === trump) v += 100;
+      if (c.s === trump) v += c.r === '7' ? 300 : 100;
       if (c.s === keep && c.r === '7') v += 200;
       if ((c.r === 'K' || c.r === 'Q') && hasPair(hand, c.s)) v += 50;
       return v;
@@ -240,33 +254,37 @@
     // Now and then a player is careless and just throws the cheapest card.
     if (view.slip) return low(options);
 
-    const queen = options.find(c => marriage(hand, c, trump));
+    const queen = options.filter(c => marriage(hand, c, trump))
+      .sort((a, b) => marriage(hand, b, trump) - marriage(hand, a, trump))[0];
     const gone = c => played.some(p => p.s === c.s && p.r === c.r) || hand.some(h => h.s === c.s && h.r === c.r);
     const isBoss = c => RANKS.slice(strength(c) + 1).every(r => gone({ s: c.s, r }));
     // Who has already failed to follow which suit.
     const out = (p, s) => (view.history || []).some(t => t.cards[0].card.s === s &&
       t.cards.some(x => x.player === p && x.card.s !== s));
 
+    const rivals = me === declarer ? [0, 1, 2].filter(p => p !== me) : [declarer];
+    const trumpsLeft = RANKS.some(r => !gone({ s: trump, r }));
+    const canRuff = (p, s) => s !== trump && trumpsLeft && out(p, s) && !out(p, trump);
     if (!trick.length) {
       if (queen) return queen;
       const trumps = options.filter(c => c.s === trump);
       if (me === declarer) {
         // Draw the defenders' trumps while there are enough to spare.
-        const theirsGone = [0, 1, 2].every(p => p === me || out(p, trump));
+        const theirsGone = !trumpsLeft || rivals.every(p => out(p, trump));
         if (!theirsGone && trumps.length >= (seven ? 2 : 3)) {
           const boss = trumps.find(isBoss);
           if (boss) return boss;
           if (trumps.length >= 4) return low(trumps);
         }
-        const winner = options.find(c => c.s !== trump && isBoss(c) && (theirsGone || !out((me + 1) % 3, c.s)));
+        const winner = options.find(c => c.s !== trump && isBoss(c) && !rivals.some(p => canRuff(p, c.s)));
         return winner || low(options);
       }
       const side = options.filter(c => c.s !== trump);
       if (!side.length) return low(options);
       // Lead where the declarer must use a trump; otherwise from the longest suit.
       const pull = s => (out(declarer, s) ? 100 : 0) + bySuit(hand, s).length * (seven ? 10 : 2);
-      const forced = side.filter(c => out(declarer, c.s));
-      const winner = side.find(c => isBoss(c) && !out(declarer, c.s));
+      const forced = side.filter(c => canRuff(declarer, c.s) && !points(c));
+      const winner = side.find(c => isBoss(c) && !canRuff(declarer, c.s));
       if (forced.length) return low(forced);
       if (winner && !seven) return winner;
       const best = side.slice().sort((a, b) => pull(b.s) - pull(a.s))[0].s;
@@ -279,7 +297,7 @@
     const partnerWinning = me !== declarer && top.player !== declarer;
     if (queen && (partnerWinning || beats(queen, top.card, trump))) return queen;
     // Give points to a partner whose card is likely to hold.
-    if (partnerWinning && (trick.length === 2 || isBoss(top.card))) {
+    if (partnerWinning && (trick.length === 2 || (isBoss(top.card) && !canRuff(declarer, top.card.s)))) {
       const fat = options.filter(points).sort((a, b) => (a.s === trump) - (b.s === trump))[0];
       if (fat) return fat;
     }
@@ -301,7 +319,13 @@
   // What a computer player plays after taking the talon into its twelve cards, having bid
   // level "bid". Returns null to give the game up, otherwise the game and the two cards to discard.
   function aiDeclare(hand, bid) {
-    const worth = i => VALUE[LADDER[i].type] || VALUE.hundred;
+    const worth = i => {
+      const { type, red } = LADDER[i];
+      if (type === 'dve') return red ? VALUE.dveRed : VALUE.dve;
+      const base = { sedma: VALUE.game + VALUE.seven, stovka: VALUE.hundred,
+        stosedm: VALUE.hundred + VALUE.seven }[type] || VALUE[type];
+      return base * (red ? 2 : 1);
+    };
     const mine = options(hand).filter(o => o.level >= bid).sort((a, b) => worth(b.level) - worth(a.level))[0];
     if (!mine && bid === 0) return null;
     const { type, red } = LADDER[bid];
@@ -342,7 +366,7 @@
       hands[leader].every(c => c.s === trump || boss(c));
   }
 
-  const api = { roughShuffle, SUITS, RANKS, LADDER, VALUE, strength, points, deck, beats, winnerIndex, legal, marriage,
+  const api = { livelyDeck, roughShuffle, SUITS, RANKS, LADDER, VALUE, strength, points, deck, beats, winnerIndex, legal, marriage,
     chooseTalon, choosePlay, betlRisk, sureTricks, discardPlain, plainContract, wantsDouble, allowed, options, aiDeclare, locked };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

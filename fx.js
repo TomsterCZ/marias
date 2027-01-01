@@ -1,93 +1,53 @@
-// Manga-style impact for Flek, Re, Tutti and Boty: flash, focus lines, a jagged burst and a slammed word.
+// Gilt lettering and a braided leather whip on a lacquered plaque.
 (() => {
-  // Burst, inner burst, lettering — one set per level, each louder than the last.
-  const LOOKS = [
-    ['#ffd21f', '#fff6b0', '#e3241b'],
-    ['#ff7a18', '#ffe27a', '#1538a8'],
-    ['#e8206a', '#ffd0e4', '#ffe21f'],
-    ['#5a1fc4', '#35d6ff', '#ffffff']
-  ];
-  const TIME = 1100;
-
-  // A fixed scatter, so the jagged edges boil in steps instead of flickering freely.
-  const noise = (i, seed) => {
-    const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
-    return v - Math.floor(v);
-  };
-
-  function star(g, spikes, outer, inner, seed) {
-    g.beginPath();
-    for (let i = 0; i < spikes * 2; i++) {
-      const a = (i / (spikes * 2)) * Math.PI * 2;
-      const r = i % 2 ? inner * (.9 + noise(i, seed) * .2) : outer * (.8 + noise(i, seed) * .45);
-      g.lineTo(Math.cos(a) * r * 1.3, Math.sin(a) * r * .85);
-    }
-    g.closePath();
-  }
-
-  // How far the table jolts just after the hit.
+  const TIME = 1060;
+  const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function shake(t) {
-    if (t > 260) return [0, 0];
-    const power = 7 * (1 - t / 260);
-    return [Math.sin(t * .11) * power, Math.cos(t * .17) * power];
+    const d = t - 110;
+    if (reduced() || d < 0 || d > 150) return [0, 0];
+    return [0, 2 * Math.cos(d * .10) * Math.exp(-d / 55)];
   }
-
-  // fx = { x, y, level, word, sub }; t = milliseconds since the hit.
   function draw(g, fx, t, width, height, font) {
-    const [burst, core, ink] = LOOKS[fx.level];
-    const fade = Math.max(0, Math.min(1, (TIME - t) / 180));
-    const step = Math.floor(t / 90);
-    // Lands too big, overshoots small, settles.
-    const zoom = t < 110 ? 2.2 - 1.35 * (t / 110) : t < 200 ? .85 + .15 * ((t - 110) / 90) : 1 + (t - 200) * .00004;
-
+    const still = reduced(), d = t - 110;
     g.save();
-    g.globalAlpha = fade;
-    g.fillStyle = 'rgba(12,8,20,.34)'; g.fillRect(-10, -10, width + 20, height + 20);
+    g.globalAlpha = Math.min(1, Math.max(0, (TIME - t) / 170));
+    g.fillStyle = 'rgba(5,18,14,.32)'; g.fillRect(-4, -4, width + 8, height + 8);
+    g.translate(fx.x, fx.y);
+    const k = still ? 1 : d < 0 ? .82 + t * .18 / 110 : 1 + .055 * Math.sin(d / 32) * Math.exp(-d / 90);
+    g.scale(k, k);
+    const lacquer = g.createLinearGradient(0,-68,0,68);
+    lacquer.addColorStop(0, ['#a33325','#255854','#844123','#56364c'][fx.level]);
+    lacquer.addColorStop(1,'#231614');
+    g.shadowColor = '#100a06aa'; g.shadowBlur = 14; g.shadowOffsetY = 6;
+    g.fillStyle = lacquer; g.beginPath(); g.roundRect(-148,-66,296,132,16); g.fill();
+    g.shadowColor = 'transparent'; g.strokeStyle = '#e0b56c'; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.roundRect(-143,-61,286,122,12); g.lineWidth = .55; g.stroke();
+    g.fillStyle = '#fff2ca'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'italic 900 46px ' + font; g.fillText(fx.word,0,1,242);
+    g.font = '600 16px ' + font; g.fillText(fx.sub,0,39,256);
 
-    // Focus lines rushing in from the edges.
-    g.save(); g.translate(fx.x, fx.y);
-    const far = Math.hypot(width, height);
-    for (let i = 0; i < 70; i++) {
-      const a = (i + noise(i, step)) / 70 * Math.PI * 2;
-      const half = .004 + noise(i, step + 7) * .014;
-      const near = 150 + noise(i, step + 3) * 120;
-      g.fillStyle = i % 3 ? 'rgba(255,255,255,.75)' : 'rgba(10,6,14,.8)';
-      g.beginPath();
-      g.moveTo(Math.cos(a) * near, Math.sin(a) * near);
-      g.lineTo(Math.cos(a - half) * far, Math.sin(a - half) * far);
-      g.lineTo(Math.cos(a + half) * far, Math.sin(a + half) * far);
-      g.fill();
+    g.translate(0,-44);
+    const reach = still ? 1 : Math.min(1, t / 110);
+    g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-62,1);
+    g.bezierCurveTo(-15,-10, 4,-6, -8,3);
+    g.bezierCurveTo(-26,17,-44,-10,1,-7);
+    g.quadraticCurveTo(37,-6, 12 + 65 * reach, 4 - 40 * (1 - reach));
+    for (const [color,w] of [['#230f09',5],['#bd7741',3],['#ffe09a',.9]]) {
+      g.strokeStyle = color; g.lineWidth = w; g.stroke();
     }
-
-    g.scale(zoom, zoom);
-    g.lineJoin = 'miter';
-    star(g, 16, 128, 82, step);
-    g.fillStyle = burst; g.fill(); g.lineWidth = 6; g.strokeStyle = '#120b16'; g.stroke();
-    star(g, 13, 88, 58, step + 11);
-    g.fillStyle = core; g.fill();
-
-    g.rotate(-.13);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.font = `italic 900 74px ${font}`;
-    const fit = Math.min(1, 250 / g.measureText(fx.word).width);
-    g.scale(fit, fit);
-    g.fillStyle = '#120b16'; g.fillText(fx.word, 7, 1);          // drop shadow
-    g.strokeStyle = '#120b16'; g.lineWidth = 16; g.strokeText(fx.word, 0, -6);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.strokeText(fx.word, 0, -6);
-    g.fillStyle = ink; g.fillText(fx.word, 0, -6);
-
-    g.font = `italic 900 22px ${font}`;
-    g.strokeStyle = '#120b16'; g.lineWidth = 7; g.strokeText(fx.sub, 0, 48);
-    g.fillStyle = '#ffffff'; g.fillText(fx.sub, 0, 48);
-    g.restore();
-
-    // White flash on impact.
-    if (t < 90) {
-      g.globalAlpha = .8 * (1 - t / 90);
-      g.fillStyle = '#ffffff'; g.fillRect(-10, -10, width + 20, height + 20);
+    g.beginPath(); g.moveTo(-92,8); g.lineTo(-60,1);
+    g.strokeStyle = '#280f09'; g.lineWidth = 10; g.stroke();
+    g.strokeStyle = '#e6b360'; g.setLineDash([2,4]); g.lineWidth = 8; g.stroke(); g.setLineDash([]);
+    g.translate(78,4);
+    if (!still && d >= 0) g.rotate(.25 * Math.exp(-d/100));
+    const r = !still && d >= 0 ? 8 + 12 * Math.exp(-d / 85) : 8;
+    g.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, size = i % 2 ? 2 : r;
+      g.lineTo(Math.cos(a) * size, Math.sin(a) * size);
     }
-    g.restore();
+    g.fillStyle = '#ffdf86'; g.fill(); g.restore();
   }
-
   window.FX = { TIME, draw, shake };
 })();

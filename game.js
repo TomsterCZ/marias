@@ -376,7 +376,7 @@
       changes.length * 21 + (talon ? A.H * TALON + 16 : 4);
     const top = Math.max(6, (480 - height - 40) / 2);
     parchment(x, top, w, height);
-    text(title, CX, top + 24, 17, INK, 700);
+    text(title, CX, top + 24, 17, changes[0] > 0 ? '#1f6041' : changes[0] < 0 ? RED : INK, 700);
     let y = top + 52;
     if (note) { text(note, CX, y - 4, 11.5, RED, 400); y += 18; }
     const write = (t, at, size, color, weight, alignRight) => {
@@ -407,7 +407,7 @@
     right(`${signed(total)} Kč`, x + w - pad, 13.5, INK, 700);
     y += 13; rule(); y += 15;
     changes.forEach((change, p) => {
-      left(p ? NAMES[p] : 'Ty', x + pad);
+      left(NAMES[p], x + pad, 12.5, INK, p ? 400 : 700);
       right(signed(change), x + w - 126, 12.5, change < 0 ? RED : '#1f6b46', 600);
       right(`${money(purse[p])} Kč`, x + w - pad);
       y += 21;
@@ -415,9 +415,10 @@
     if (talon) {
       // The talon is shown once the deal is settled.
       const w = A.W * TALON, h = A.H * TALON;
-      y += h / 2 - 8;
-      left('talon', x + pad, 11, FADED);
-      S.talon.forEach((c, i) => smallCard(c, CX - w - 4 + i * (w + 8), y - h / 2, TALON));
+      y -= 6; rule();
+      y += h / 2 + 11;
+      left('Talon', x + pad, 11.5, FADED, 600);
+      S.talon.forEach((c, i) => smallCard(c, x + pad + 54 + i * (w + 8), y - h / 2, TALON));
     }
     S.choices.forEach(c => button(c, CX - 80, top + height + 8, 160, 30));
   }
@@ -469,6 +470,17 @@
     g.setTransform(SCALE, 0, 0, SCALE, jx * SCALE, jy * SCALE);
     table();
 
+    if (S.phase === 'over') return summary();
+    if (S.phase === 'welcome') {
+      [-1, 0, 1].forEach(i => {
+        g.save(); g.translate(CX, 194); g.rotate(i * .32);
+        drawCard(null, -A.W / 2, -105, false, false); g.restore();
+      });
+      caption('Licitovaný mariáš', CX, 253, 29);
+      button(S.choices[0], CX - 83, 295, 166, 35);
+      caption('Enter  ·  rozdat       Z  ·  zvuk', CX, 361, 12);
+      return;
+    }
     // Opponents
     [1, 2].forEach(p => {
       const x = p === 1 ? 63 : WIDE - 63;
@@ -547,17 +559,17 @@
     if (S.phase !== 'over' && (!S.choices || S.phase === 'talon')) caption(S.message, CX, S.phase === 'talon' ? 240 : 264, 15);
 
     // Whatever the game is asking right now.
-    if (S.phase === 'over') summary();
-    else if (S.choices) dialog();
+    if (S.choices) dialog();
     if (S.pop) drawPop();
     if (S.fx) FX.draw(g, S.fx, since, WIDE, 480, FONT);
   }
 
   // The impact over the table when somebody doubles; it bursts from their side.
   async function bang(p, level, parts) {
-    const fx = { x: CX + [0, -140, 140][p], y: [270, 190, 190][p], level,
+    const fx = { x: CX + [0, -119, 119][p], y: [270, 190, 190][p], level,
       word: `${DOUBLES[level].toUpperCase()}!`, sub: `na ${parts}`, start: Date.now() };
     S.fx = fx;
+    SFX.play('whip', [0, -.38, .38][p], level);
     if (typeof requestAnimationFrame === 'function') {
       const frameOf = () => { if (S.fx === fx) { render(); requestAnimationFrame(frameOf); } };
       requestAnimationFrame(frameOf);
@@ -590,7 +602,7 @@
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(e.key)) return;
     e.preventDefault();
     hover = null;
-    if (S.phase === 'over' && (e.key === 'Enter' || e.key === ' ')) {
+    if (['welcome', 'over'].includes(S.phase) && (e.key === 'Enter' || e.key === ' ')) {
       if (!e.repeat && S.choices) S.choices[0].action();
       return;
     }
@@ -689,7 +701,8 @@
   }
 
   async function deal() {
-    const d = pack ? R.roughShuffle(pack) : R.deck();
+    lift.clear();
+    const d = R.livelyDeck(pack);
     const forhont = round++ % 3;
     S = {
       forhont, declarer: forhont, hands: [[], [], []], talon: [], trick: [], played: [], picked: [], say: ['', '', ''],
@@ -702,12 +715,16 @@
     S.talon = talon;
     for (let p = 0; p < 3; p++) S.hands[(forhont + p) % 3].push(...d.splice(0, 5));
     sort(S.hands[0]);
+    render();
+    await SFX.ready();
     SFX.play('riffle');
+    await wait(210);
     for (let n = 1; n <= S.hands[0].length; n++) {
       S.shown = n;
       pop(S.hands[0][n - 1]);
       render();
-      await wait(80);
+      SFX.play('deal', (n - 5.5) / 9);
+      await wait(n === 5 ? 165 : 96);
     }
     S.shown = 99;
     await wait(300);
@@ -769,8 +786,8 @@
         have = await ask(`… ${L[next].name.toLowerCase()} ?`,
           [{ label: 'Mám', value: true }, { label: 'Nemám', value: false }]);
       } else {
-        // The computer only holds on when it could go higher still.
-        have = reach(holder) > next;
+        // Hold the highest playable offer, including an exact match.
+        have = reach(holder) >= next;
         await say(holder, `${have ? phrase('have') : phrase('giveUp')}.`);
       }
       if (!have) return asker;
@@ -907,7 +924,7 @@
     await wait(420);
     play(p, R.choosePlay({
       me: p, hand: S.hands[p], trick: S.trick, trump: trumpInPlay(), contract: S.contract,
-      push: S.push, declarer: S.declarer, history: S.taken, slip: Math.random() < 0.08, seven: hasSeven(), played: S.played
+      push: S.push, declarer: S.declarer, history: S.taken, slip: false, seven: hasSeven(), played: S.played
     }));
   }
 
@@ -1064,5 +1081,6 @@
 
   window.redraw = render;
   if (window.addEventListener) window.addEventListener('resize', () => { fit(); render(); });
-  deal();
+  S = { phase: 'welcome', choices: [{ label: 'Rozdat karty', action: deal }] };
+  render();
 })();
