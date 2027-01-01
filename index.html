@@ -7,14 +7,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0a1f16; }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas { display: block; cursor: pointer; }
-  main { position: relative; container-type: inline-size; width: min(100vw, 200vh); }
+  canvas { display: block; -webkit-touch-callout: none; user-select: none; cursor: pointer; }
   button, dialog { font-family: Charter, Georgia, serif; }
   button { cursor: pointer; color: #382414; border: 1px solid #987543; border-radius: 7px;
     background: linear-gradient(#fff9e9,#e7d4ab); font-weight: bold; padding: .65em .9em; }
   button:hover, button:focus-visible { outline: 2px solid #cf9f51; outline-offset: 2px; }
-  #menu { position: absolute; top: 2%; left: 20%; font-size: 1.65cqw;
-    color: #fff3d4; background: #103c2bd9; border-color: #dec38a99; }
   dialog { box-sizing: border-box; width: min(92vw, 360px); padding: 24px; color: #392515;
     background: linear-gradient(#fff7e2,#e7d5b0); border: 3px double #8a693a;
     border-radius: 14px; text-align: center; box-shadow: 0 12px 40px #0006; }
@@ -26,10 +23,7 @@
 </style>
 </head>
 <body>
-<main>
 <canvas id="table" width="640" height="480"></canvas>
-<button id="menu" hidden aria-haspopup="dialog" title="Nabídka hry (Esc)">☰ Hra</button>
-</main>
 <dialog id="pause" aria-labelledby="heading">
   <h2 id="heading">Přestávka</h2>
   <p>Nová hra i ukončení smažou dosavadní skóre. Každý pak začne se 100 Kč.</p>
@@ -37,14 +31,14 @@
   <button id="restart">Hrát znovu od začátku</button>
   <button id="exit">Ukončit hru</button>
 </dialog>
-<script src="rules.js?v=44"></script>
-<script src="art.js?v=44"></script>
-<script src="phrases.js?v=44"></script>
-<script src="fx.js?v=44"></script>
-<script src="sounds.js?v=44"></script>
-<script src="whip.js?v=44"></script>
-<script src="trumpet.js?v=44"></script>
-<script src="sound.js?v=44"></script>
-<script src="game.js?v=44"></script>
+<script src="rules.js?v=45"></script>
+<script src="art.js?v=45"></script>
+<script src="phrases.js?v=45"></script>
+<script src="fx.js?v=45"></script>
+<script src="sounds.js?v=45"></script>
+<script src="whip.js?v=45"></script>
+<script src="trumpet.js?v=45"></script>
+<script src="sound.js?v=45"></script>
+<script src="game.js?v=45"></script>
 </body>
 </html>

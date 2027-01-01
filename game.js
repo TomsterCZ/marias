@@ -29,7 +29,6 @@
   let S, hits = [], purse = [10000, 10000, 10000], round = 0, pack = null;
   // Keyboard cursor: which row (buttons or cards) and which item in it.
   const kb = { on: false, row: 'cards', card: 0, button: 0 };
-  const menu = document.getElementById('menu');
   const pause = document.getElementById('pause');
   // A pending timer belongs to its deal. Never resume an abandoned deal
   // after the player returns to the title screen or starts a new session.
@@ -55,15 +54,12 @@
     Object.assign(kb, { on: false, row: 'cards', card: 0, button: 0 });
     round = 0; purse = [10000, 10000, 10000];
     if (restart) return deal();
-    menu.hidden = true;
     S = { phase: 'welcome', choices: [{ label: 'Rozdat karty', action: deal }] };
     render();
   }
-  menu.onclick = openMenu;
   document.getElementById('resume').onclick = () => pause.close();
   document.getElementById('restart').onclick = () => reset(true);
   document.getElementById('exit').onclick = () => reset(false);
-  pause.addEventListener('close', () => menu.blur());
 
   const order = c => R.SUITS.indexOf(c.s) * 10 + R.strength(c, S && plain());
   const plain = () => S.contract === 'betl' || S.contract === 'durch';
@@ -542,7 +538,8 @@
       });
       caption('Licitovaný mariáš', CX, 253, 29);
       button(S.choices[0], CX - 83, 295, 166, 35);
-      caption('Enter  ·  rozdat       Z  ·  zvuk', CX, 361, 12);
+      caption('Enter  ·  rozdat       Z  ·  zvuk       Esc  ·  přestávka', CX, 361, 12);
+      if (navigator.maxTouchPoints) caption('Pro přestávku podržte prst na stole.', CX, 382, 11);
       return;
     }
     // Opponents
@@ -664,7 +661,6 @@
   document.addEventListener('keydown', e => {
     if (pause.open) return;
     if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); openMenu(); return; }
-    if (e.target === menu && (e.key === 'Enter' || e.key === ' ')) return;
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(e.key)) return;
     e.preventDefault();
     hover = null;
@@ -713,9 +709,30 @@
     if (p) kb.on = false;
     if (S && (was !== buttonAt(mouse) || before !== hover || hadCursor !== kb.on)) render();
   }
+  // A stationary long press outside all cards and buttons pauses play.
+  let hold = null;
+  function cancelHold() {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  }
+  cv.addEventListener('pointerdown', e => {
+    cancelHold();
+    if (!e.isPrimary || e.button !== 0 || S.phase === 'welcome') return;
+    const at = spotOf(e);
+    if (hits.some(h => inside(h, at))) return;
+    hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+      hold = null;
+      if (!hits.some(h => inside(h, at))) openMenu();
+    }, 650) };
+  });
+  cv.addEventListener('pointermove', e => {
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancelHold();
+  });
+  for (const event of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(event, cancelHold);
   cv.addEventListener('mousemove', e => pointer(spotOf(e)));
   cv.addEventListener('mouseleave', () => pointer(null));
   cv.addEventListener('click', e => {
+    if (pause.open) return;
     kb.on = false;
     const r = cv.getBoundingClientRect();
     const x = (e.clientX - r.left) * WIDE / r.width, y = (e.clientY - r.top) * 480 / r.height;
@@ -767,8 +784,6 @@
   }
 
   async function deal() {
-    menu.hidden = false;
-    menu.style.left = '20%';
     lift.clear();
     const d = R.livelyDeck(pack);
     const forhont = round++ % 3;
@@ -806,7 +821,6 @@
     S.say = ['', '', ''];
     S.say[S.declarer] = S.call;
     // The forhont leads, except in betl and durch, where the lone player does.
-    menu.style.left = '46%';
     S.phase = 'play'; S.turn = plain() ? S.declarer : S.forhont;
     sort(S.hands[0]);
     S.message = S.turn === 0 ? 'Vynášíte.' : `${NAMES[S.turn]} vynáší.`;
@@ -1043,7 +1057,6 @@
     const d = S.declarer;
     const changes = [0, 1, 2].map(p => (p === d ? each * 2 : -each) * UNIT);
     changes.forEach((c, p) => { purse[p] += c; });
-    menu.style.left = '20%';
     S.phase = 'over'; S.say = ['', '', ''];
     // Gather the cards as they lie: the tricks, then whatever was left unplayed.
     const cards = [...S.taken.flatMap(t => t.cards.map(x => x.card)), ...S.hands.flat(), ...S.talon];
